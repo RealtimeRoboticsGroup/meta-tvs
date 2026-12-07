@@ -28,6 +28,27 @@ NAME="$(cat "${ROOT}/etc/hostname").local"
 IP="$(sed -n 's|^Address=\([0-9.]*\)/.*|\1|p' "${ROOT}/etc/systemd/network/eth0.network")"
 
 mkdir -p -m 0755 "${DIR}"
+
+# The CA and server certificate weren't made in the future, so a clock before
+# either's start is wrong: the RTC lost its time and the network isn't up yet.
+# Move it up to the later start, so they check out rather than being replaced
+# by ones dated too early.  This only moves the clock forward; chrony corrects
+# it once it can.
+if [[ -z "${ROOT}" ]]; then
+  start=0
+  for f in "${DIR}/ca.crt" "${DIR}/server.crt"; do
+    if [[ -s "${f}" ]]; then
+      t="$(date -d "$(openssl x509 -in "${f}" -noout -startdate | cut -d= -f2)" +%s)"
+      if (( t > start )); then
+        start="${t}"
+      fi
+    fi
+  done
+  if (( start > $(date +%s) )); then
+    date -u -s "@${start}"
+  fi
+fi
+
 umask 077
 NEW="$(mktemp -d "${DIR}/.new.XXXXXX")"
 trap 'rm -rf "${NEW}"' EXIT
