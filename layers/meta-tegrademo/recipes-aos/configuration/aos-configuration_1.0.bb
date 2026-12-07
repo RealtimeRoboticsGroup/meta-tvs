@@ -29,6 +29,7 @@ do_install() {
     install_content 0500 "root/bin/change_hostname.sh" "root:root"
     install_content 0500 "root/bin/chrt.sh" "root:root"
     install_content 0755 "usr/local/bin/aos_make_tls_cert" "root:root"
+    install_content 0755 "usr/local/bin/rtc_to_clock" "root:root"
 
     install_content 0644 "etc/sysctl.d/sctp.conf" "root:root"
     install_content 0644 "etc/modules-load.d/sctp.conf" "root:root"
@@ -37,6 +38,7 @@ do_install() {
     install_content 0644 "etc/udev/rules.d/can.rules" "root:root"
     install_content 0644 "etc/udev/rules.d/camera.rules" "root:root"
     install_content 0644 "etc/udev/rules.d/eth0.rules" "root:root"
+    install_content 0644 "etc/udev/rules.d/rtc.rules" "root:root"
     install_content 0644 "etc/systemd/network/80-cana.network" "root:root"
     install_content 0644 "etc/udev/rules.d/99-usb-mount.rules" "root:root"
     install_content 0644 "etc/systemd/system/grow-rootfs.service" "root:root"
@@ -47,12 +49,13 @@ do_install() {
     install_content 0644 "etc/systemd/system/jetson-clocks-emc.path" "root:root"
     install_content 0644 "etc/systemd/system/jetson-clocks-emc.service" "root:root"
     install_content 0644 "etc/systemd/system/napi-priority@.service" "root:root"
+    install_content 0644 "etc/systemd/system/rtc-to-clock.service" "root:root"
 
-    # There is no hwclock.service: the kernel sets the clock from the RTC at
-    # boot (CONFIG_RTC_HCTOSYS), and writes it back every 11 minutes while
-    # chrony keeps it synchronized (CONFIG_RTC_SYSTOHC and chrony's rtcsync).
-    # Running hwclock --hctosys as well set the clock back to the RTC's whole
-    # second at every boot.
+    # There is no hwclock.service: rtc-to-clock.service sets the clock from
+    # the RTC at boot if the RTC is ahead, and the kernel writes it back every
+    # 11 minutes while chrony keeps it synchronized (CONFIG_RTC_SYSTOHC and
+    # chrony's rtcsync).  Running hwclock --hctosys set the clock back to the
+    # RTC's whole second at every boot, or to 1970 if the RTC had lost power.
 }
 
 RDEPENDS:${PN} += " git"
@@ -63,6 +66,7 @@ RDEPENDS:${PN} += " openssl-bin"
 FILES:${PN} = "${base_prefix}${ROOT_HOME}/"
 FILES:${PN}:append = " ${base_prefix}${ROOT_HOME}/bin/"
 FILES:${PN}:append = " ${base_prefix}/usr/local/bin/aos_make_tls_cert"
+FILES:${PN}:append = " ${base_prefix}/usr/local/bin/rtc_to_clock"
 FILES:${PN}:append = " ${base_prefix}/etc/sysctl.d/sctp.conf"
 FILES:${PN}:append = " ${base_prefix}/etc/modules-load.d/sctp.conf"
 FILES:${PN}:append = " ${base_prefix}/etc/bash_completion.d/aos_dump_autocomplete"
@@ -70,6 +74,7 @@ FILES:${PN}:append = " ${base_prefix}/etc/modprobe.d/uvc.conf"
 FILES:${PN}:append = " ${base_prefix}/etc/udev/rules.d/can.rules"
 FILES:${PN}:append = " ${base_prefix}/etc/udev/rules.d/camera.rules"
 FILES:${PN}:append = " ${base_prefix}/etc/udev/rules.d/eth0.rules"
+FILES:${PN}:append = " ${base_prefix}/etc/udev/rules.d/rtc.rules"
 FILES:${PN}:append = " ${base_prefix}/etc/systemd/network/80-cana.network"
 FILES:${PN}:append = " ${base_prefix}/etc/udev/rules.d/99-usb-mount.rules"
 FILES:${PN}:append = " ${base_prefix}/etc/systemd/system/grow-rootfs.service"
@@ -80,3 +85,4 @@ FILES:${PN}:append = " ${base_prefix}/etc/systemd/system/jetson-clocks.service"
 FILES:${PN}:append = " ${base_prefix}/etc/systemd/system/jetson-clocks-emc.path"
 FILES:${PN}:append = " ${base_prefix}/etc/systemd/system/jetson-clocks-emc.service"
 FILES:${PN}:append = " ${base_prefix}/etc/systemd/system/napi-priority@.service"
+FILES:${PN}:append = " ${base_prefix}/etc/systemd/system/rtc-to-clock.service"

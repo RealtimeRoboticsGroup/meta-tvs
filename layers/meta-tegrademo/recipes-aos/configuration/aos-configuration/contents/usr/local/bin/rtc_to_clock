@@ -1,0 +1,19 @@
+#!/bin/bash
+# Sets the clock from rtc0 when rtc0 is ahead of it, and never moves it back.
+#
+# rtc0 is the PMIC's RTC.  With no backup battery, it loses its time with the
+# power and reads a few seconds past 1970.  The kernel used to set the clock
+# from it as it registered, after systemd had set the clock to the image's
+# build time (/usr/lib/clock-epoch), so the clock went back to 1970 and
+# certificates weren't valid yet.  config_rtc.cfg stops that, and this sets
+# the clock from rtc0 only when that helps.
+
+set -xeuo pipefail
+
+rtc="$(cat /sys/class/rtc/rtc0/since_epoch)"
+now="$(date +%s)"
+# rtc0 only counts whole seconds, so a clock within a second of it is left
+# alone.  Like the kernel, set the clock half way through rtc0's second.
+if (( rtc > now + 1 )); then
+  date -u -s "@${rtc}.5"
+fi

@@ -1,0 +1,4 @@
+# rtc0, the PMIC's RTC, comes from a module, so it appears whenever udev loads
+# that.  rtc-to-clock.service then sets the clock from it, if it is ahead.
+SUBSYSTEM=="rtc", ACTION=="add", KERNEL=="rtc0", \
+  TAG+="systemd", ENV{SYSTEMD_WANTS}+="rtc-to-clock.service"

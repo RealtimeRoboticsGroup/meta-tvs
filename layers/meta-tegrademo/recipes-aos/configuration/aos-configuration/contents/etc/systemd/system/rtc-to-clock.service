@@ -1,0 +1,13 @@
+[Unit]
+Description=Set the clock from rtc0 if rtc0 is ahead
+# Started by etc/udev/rules.d/rtc.rules when rtc0 appears.
+DefaultDependencies=no
+BindsTo=dev-rtc0.device
+After=dev-rtc0.device
+Before=time-set.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/rtc_to_clock
