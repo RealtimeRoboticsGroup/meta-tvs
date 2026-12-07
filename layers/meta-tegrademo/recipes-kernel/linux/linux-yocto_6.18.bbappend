@@ -10,17 +10,19 @@ SRC_URI:append:tegra = " \
     file://config_boot_drivers.cfg \
     file://config_btf.cfg \
     file://config_tracers.cfg \
-    file://compressed.patch \
+    file://config_rtc.cfg \
     file://0001-io_uring-wait-wake-real-time-waiters-from-hard-interrupt-context.patch \
     file://0002-io_uring-don-t-trust-an-earlier-task_work-add-to-wak.patch \
     file://0003-io_uring-bound-the-number-of-released-rings-waiting-.patch \
     file://0004-io_uring-futex-return-a-wait-s-data-to-the-cache-whe.patch \
+    file://0025-media-uvcvideo-Copy-URB-data-on-the-stream-s-own-thr.patch \
+    file://0026-media-uvcvideo-Allow-limiting-the-bandwidth-MJPEG-st.patch \
 "
 
 # Fragments in SRC_URI are merged before KERNEL_FEATURES, and meta-tegra's
 # features turn sound (cfg/tegra.cfg) and Bluetooth (jetson-devkit.scc) back
 # on.  Listing the fragments as features as well merges them again after those.
-KERNEL_FEATURES:append:tegra = " config_trim.cfg config_boot_drivers.cfg config_btf.cfg config_tracers.cfg"
+KERNEL_FEATURES:append:tegra = " config_trim.cfg config_boot_drivers.cfg config_btf.cfg config_tracers.cfg config_rtc.cfg"
 
 # Our own kernel-meta: features listed here are applied after meta-tegra's.
 SRC_URI:append:tegra = " file://frc-kmeta;type=kmeta;destsuffix=frc-kmeta"

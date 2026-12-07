@@ -12,7 +12,6 @@ SRC_URI:append:tegra = " \
     file://config_tracers.cfg \
     file://config_preempt_rt.cfg \
     file://config_rtc.cfg \
-    file://compressed.patch \
     file://0001-io_uring-wait-wake-real-time-waiters-from-hard-interrupt-context.patch \
     file://0002-io_uring-don-t-trust-an-earlier-task_work-add-to-wak.patch \
     file://0003-io_uring-bound-the-number-of-released-rings-waiting-.patch \

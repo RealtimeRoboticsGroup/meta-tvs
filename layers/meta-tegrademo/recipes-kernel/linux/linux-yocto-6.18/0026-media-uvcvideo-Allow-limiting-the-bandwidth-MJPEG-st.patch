@@ -1,4 +1,4 @@
-From 604a4d2321540d064e76e6554884323aeca7238a Mon Sep 17 00:00:00 2001
+From 9fbd6073384b8865557bd603b39a92211261db8e Mon Sep 17 00:00:00 2001
 From: Austin Schuh <austin.linux@gmail.com>
 Date: Sun, 6 Dec 2026 21:40:46 -0800
 Subject: [PATCH] media: uvcvideo: Allow limiting the bandwidth MJPEG streams
@@ -27,12 +27,12 @@ Signed-off-by: Austin Schuh <austin.linux@gmail.com>
  1 file changed, 64 insertions(+)
 
 diff --git a/drivers/media/usb/uvc/uvc_video.c b/drivers/media/usb/uvc/uvc_video.c
-index 68aea4c79cf6..e4ddb5a3cb1c 100644
+index 98418bf01c31..e3a1e137f0cd 100644
 --- a/drivers/media/usb/uvc/uvc_video.c
 +++ b/drivers/media/usb/uvc/uvc_video.c
-@@ -28,6 +28,11 @@
- static unsigned int bandwidth_quirk_divisor = 1;
- module_param(bandwidth_quirk_divisor, uint, 0444);
+@@ -25,6 +25,11 @@
+ 
+ #include "uvcvideo.h"
  
 +static unsigned int mjpeg_max_bandwidth;
 +module_param(mjpeg_max_bandwidth, uint, 0644);
@@ -42,7 +42,7 @@ index 68aea4c79cf6..e4ddb5a3cb1c 100644
  /* ------------------------------------------------------------------------
   * UVC Controls
   */
-@@ -2030,6 +2035,16 @@ static int uvc_init_video_bulk(struct uvc_streaming *stream,
+@@ -2016,6 +2021,16 @@ static int uvc_init_video_bulk(struct uvc_streaming *stream,
  	return 0;
  }
  
@@ -59,7 +59,7 @@ index 68aea4c79cf6..e4ddb5a3cb1c 100644
  /*
   * Initialize isochronous/bulk URBs and allocate transfer buffers.
   */
-@@ -2056,6 +2071,20 @@ static int uvc_video_start_transfer(struct uvc_streaming *stream,
+@@ -2042,6 +2057,20 @@ static int uvc_video_start_transfer(struct uvc_streaming *stream,
  		unsigned int bandwidth;
  		unsigned int altsetting;
  		int intfnum = stream->intfnum;
@@ -80,7 +80,7 @@ index 68aea4c79cf6..e4ddb5a3cb1c 100644
  
  		/* Isochronous endpoint, select the alternate setting. */
  		bandwidth = stream->ctrl.dwMaxPayloadTransferSize;
-@@ -2086,9 +2115,44 @@ static int uvc_video_start_transfer(struct uvc_streaming *stream,
+@@ -2072,9 +2101,44 @@ static int uvc_video_start_transfer(struct uvc_streaming *stream,
  				altsetting = alts->desc.bAlternateSetting;
  				best_psize = psize;
  				best_ep = ep;
