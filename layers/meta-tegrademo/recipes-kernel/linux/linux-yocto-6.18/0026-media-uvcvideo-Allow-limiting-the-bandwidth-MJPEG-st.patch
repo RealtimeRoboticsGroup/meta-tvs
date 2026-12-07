@@ -1,0 +1,130 @@
+From 604a4d2321540d064e76e6554884323aeca7238a Mon Sep 17 00:00:00 2001
+From: Austin Schuh <austin.linux@gmail.com>
+Date: Sun, 6 Dec 2026 21:40:46 -0800
+Subject: [PATCH] media: uvcvideo: Allow limiting the bandwidth MJPEG streams
+ reserve
+
+An isochronous stream reserves bus bandwidth through the alternate
+setting the driver picks: the smallest whose payload covers the
+dwMaxPayloadTransferSize the camera asks for.  MJPEG cameras commonly
+ask for their largest setting whatever they send, so a few of them
+take the whole bus and the next one can't start streaming.
+
+Add mjpeg_max_bandwidth, in bytes per second.  When it is set and the
+setting the camera's request picks would reserve more, an MJPEG stream
+takes the largest setting within the limit instead, or the smallest
+setting if none is within it.  Cameras that compress to fit the
+setting they are given then just send smaller frames; ones that don't
+have frames cut off.  Uncompressed formats always send whole frames,
+so the limit doesn't apply to them.  It is writable at runtime and
+takes effect at the next stream start.  0, the default, is no limit.
+
+Upstream-Status: Pending
+Assisted-by: LLM
+Signed-off-by: Austin Schuh <austin.linux@gmail.com>
+---
+ drivers/media/usb/uvc/uvc_video.c | 64 +++++++++++++++++++++++++++++++
+ 1 file changed, 64 insertions(+)
+
+diff --git a/drivers/media/usb/uvc/uvc_video.c b/drivers/media/usb/uvc/uvc_video.c
+index 68aea4c79cf6..e4ddb5a3cb1c 100644
+--- a/drivers/media/usb/uvc/uvc_video.c
++++ b/drivers/media/usb/uvc/uvc_video.c
+@@ -28,6 +28,11 @@
+ static unsigned int bandwidth_quirk_divisor = 1;
+ module_param(bandwidth_quirk_divisor, uint, 0444);
+ 
++static unsigned int mjpeg_max_bandwidth;
++module_param(mjpeg_max_bandwidth, uint, 0644);
++MODULE_PARM_DESC(mjpeg_max_bandwidth,
++		 "Most bandwidth an isochronous MJPEG stream reserves, in bytes/s (0 = no limit)");
++
+ /* ------------------------------------------------------------------------
+  * UVC Controls
+  */
+@@ -2030,6 +2035,16 @@ static int uvc_init_video_bulk(struct uvc_streaming *stream,
+ 	return 0;
+ }
+ 
++/* The bandwidth an isochronous endpoint reserves, in bytes per second. */
++static u64 uvc_endpoint_bandwidth(struct uvc_streaming *stream,
++				  struct usb_host_endpoint *ep, unsigned int psize)
++{
++	unsigned int interval = usb_decode_interval(&ep->desc,
++						    stream->dev->udev->speed);
++
++	return interval ? div_u64((u64)psize * USEC_PER_SEC, interval) : 0;
++}
++
+ /*
+  * Initialize isochronous/bulk URBs and allocate transfer buffers.
+  */
+@@ -2056,6 +2071,20 @@ static int uvc_video_start_transfer(struct uvc_streaming *stream,
+ 		unsigned int bandwidth;
+ 		unsigned int altsetting;
+ 		int intfnum = stream->intfnum;
++		/*
++		 * MJPEG cameras ask for far more than they send, so their
++		 * reservation can be capped.  Uncompressed formats can't
++		 * send less than a frame, so they aren't.
++		 */
++		u64 limit = READ_ONCE(mjpeg_max_bandwidth);
++		struct usb_host_endpoint *limit_ep = NULL;
++		unsigned int limit_altsetting = 0;
++		u64 best_rate = 0, limit_rate = 0;
++		bool limit_fits = false;
++
++		if (!stream->cur_format ||
++		    stream->cur_format->fcc != V4L2_PIX_FMT_MJPEG)
++			limit = 0;
+ 
+ 		/* Isochronous endpoint, select the alternate setting. */
+ 		bandwidth = stream->ctrl.dwMaxPayloadTransferSize;
+@@ -2086,9 +2115,44 @@ static int uvc_video_start_transfer(struct uvc_streaming *stream,
+ 				altsetting = alts->desc.bAlternateSetting;
+ 				best_psize = psize;
+ 				best_ep = ep;
++				best_rate = uvc_endpoint_bandwidth(stream, ep,
++								   psize);
++			}
++
++			if (limit) {
++				u64 rate = uvc_endpoint_bandwidth(stream, ep,
++								  psize);
++				bool fits = rate <= limit;
++
++				/*
++				 * The largest setting within the limit, or
++				 * the smallest if none is.
++				 */
++				if (fits ? !limit_fits || rate > limit_rate :
++					   !limit_fits &&
++					   (!limit_ep || rate < limit_rate)) {
++					limit_ep = ep;
++					limit_altsetting =
++						alts->desc.bAlternateSetting;
++					limit_rate = rate;
++					limit_fits = fits;
++				}
+ 			}
+ 		}
+ 
++		if (limit_ep && (best_ep == NULL || best_rate > limit)) {
++			if (!limit_fits)
++				dev_warn_ratelimited(&stream->intf->dev,
++						     "No alt setting within the MJPEG bandwidth limit (%llu B/s), using the smallest (%llu B/s)\n",
++						     limit, limit_rate);
++			uvc_dbg(stream->dev, VIDEO,
++				"Limiting MJPEG bandwidth to %llu B/s\n", limit);
++			altsetting = limit_altsetting;
++			best_psize = usb_endpoint_max_periodic_payload(
++				stream->dev->udev, limit_ep);
++			best_ep = limit_ep;
++		}
++
+ 		if (best_ep == NULL) {
+ 			uvc_dbg(stream->dev, VIDEO,
+ 				"No fast enough alt setting for requested bandwidth\n");
+-- 
+2.47.3
+
