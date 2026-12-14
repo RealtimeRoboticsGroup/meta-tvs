@@ -38,7 +38,7 @@ Confirm the carrier and module, and set MACHINE accordingly.
 | Board + Carrier                          | Command                                |
 | ---------------------------------------- | -------------------------------------- |
 | 8GB production module on a P3768 carrier | `export MACHINE=p3768-0000-p3767-0003` |
-| Jetson Orin Nano Developer Kit           | `MACHINE=jetson-orin-nano-devkit-nvme` |
+| Jetson Orin Nano Developer Kit           | `export MACHINE=jetson-orin-nano-devkit-nvme` |
 
 ### 2. Build the image with bitbake
 
