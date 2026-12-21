@@ -109,6 +109,23 @@ tar --zstd -xvf <flash_package>
 Note: The flashing host needs `parted` and `udisks2` installed. Without them the
 flash stops at `partprobe` after the orin has shown up as a USB disk.
 
+Troubleshooting: If the flash fails at step 4 with
+
+```
+Waiting for USB storage device nvme0n1 from <serial>...[got flashpkg when expecting nvme0n1]
+ERR: could not find nvme0n1
+```
+
+and the orin's serial console shows `No command sequence in flash package, nothing to do`,
+the desktop's automounting of removable drives may have interfered with the
+orin's `flashpkg` USB disk, so the command sequence never reached the orin.
+Turn automounting off and flash again. On GNOME, run the command below as your
+own user (not root), and turn it back on afterwards with `true`:
+
+```
+gsettings set org.gnome.desktop.media-handling automount false
+```
+
 From this new directory, run
 
 ```
