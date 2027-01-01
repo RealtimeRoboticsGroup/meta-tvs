@@ -61,6 +61,7 @@ RDEPENDS:${PN} = " \
     gstreamer1.0-plugins-bad-srtp \
     gstreamer1.0-plugins-bad-sctp \
     gstreamer1.0-plugins-bad-dtls \
+    gstreamer1.0-plugins-good-vpx \
     gstreamer1.0-plugins-ugly-x264 \
     libnice \
     alsa-lib-dev \
