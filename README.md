@@ -82,6 +82,9 @@ If you do not have a button header, then:
 2. Connect a jumper between the pins labeled "FC REC" and "GND" (pins 9 and 10)
 3. Power on the orin, wait 2 seconds, disconnect the jumper
 
+If the orin is on a TVS-Adapter-v1, the flasher can do this step instead: see
+[Recovery through a TVS adapter](#recovery-through-a-tvs-adapter).
+
 To verify the orin is in recovery mode, run `lsusb -d 0955:` on the flashing host. It should show `0955:7523`.
 
 ### 2. Flash the package
@@ -96,6 +99,7 @@ It unpacks the flash package next to itself, checks every file in it, waits for 
 
 - `--nocheck` skips checking the unpacked files. Checking reads the whole root filesystem image, which takes minutes on a slow disk.
 - `--keep` keeps the unpacked package in a `.unpacked` directory next to the `.run`. Later runs of the same `.run` use it again without unpacking or checking, which saves time when flashing several orins.
+- `--tvs-adapter` puts the orin into recovery mode through a TVS-Adapter-v1, as described below. Without it, the flasher waits for you to do step 1 by hand.
 - Other options are passed to `initrd-flash`, e.g. `--erase-nvme`.
 
 To flash from the `.tegraflash-tar.zst` instead, extract it into an empty directory.
@@ -134,6 +138,27 @@ From this new directory, run
 ```
 sudo ./initrd-flash
 ```
+
+#### Recovery through a TVS adapter
+
+A TVS-Adapter-v1 can press the orin's RECOVERY and RESET lines from its USB
+serial chip. Power the orin on, connect both the adapter's USB-C port and the
+orin's own USB-C port to the flashing host, and run
+
+```
+sudo bash ./demo-image-base-$MACHINE.rootfs.tegraflash-tar.run --tvs-adapter
+```
+
+This resets the orin. If several adapters are connected, choose one with
+`--tvs-adapter=SERIAL`. If the orin doesn't show up in recovery mode, the
+flasher goes back to waiting for you to do it by hand.
+
+The adapter needs R1 and R2 (0R) fitted, and CBUS2 and CBUS3 set to GPIO in its
+FT232R's EEPROM, which is programmed once per board. The flasher checks the
+EEPROM before it unpacks anything, but doesn't program it.
+
+When running `initrd-flash` directly, run
+`sudo layers/meta-tegrademo/scripts/tvs-adapter-recovery.py` from this repo first.
 
 ### 3. Verify the flash worked
 

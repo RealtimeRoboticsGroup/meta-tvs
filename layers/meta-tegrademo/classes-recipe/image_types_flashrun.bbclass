@@ -16,4 +16,4 @@ CONVERSION_CMD:run = "FLASH_RUN_THREADS=${FLASH_RUN_THREADS} ${TD_DISTRO_LAYERDI
 CONVERSION_DEPENDS_run = "zstd-native"
 
 # Rebuild the flasher when the scripts change.
-do_image_tegraflash_tar[file-checksums] += "${TD_DISTRO_LAYERDIR}/scripts/make-flash-run:True ${TD_DISTRO_LAYERDIR}/scripts/flash-run-header.sh:True"
+do_image_tegraflash_tar[file-checksums] += "${TD_DISTRO_LAYERDIR}/scripts/make-flash-run:True ${TD_DISTRO_LAYERDIR}/scripts/flash-run-header.sh:True ${TD_DISTRO_LAYERDIR}/scripts/tvs-adapter-recovery.py:True"

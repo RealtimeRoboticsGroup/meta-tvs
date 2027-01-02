@@ -17,6 +17,7 @@ machine=${3:-unknown}
 # Each thread at -21 takes about 650 MiB, so 32 would take 21 GiB.
 threads=${FLASH_RUN_THREADS:-8}
 header="$(dirname "$(readlink -f "$0")")/flash-run-header.sh"
+tvs_adapter="$(dirname "$header")/tvs-adapter-recovery.py"
 
 # The settings the sysroot uses: a 128 MiB window is the largest that zstd -d
 # and tar --zstd unpack without --long.
@@ -49,6 +50,7 @@ sed -e "s|@PAYLOAD_SIZE@|$payload_size|" \
     -e "s|@MACHINE@|$machine|" \
     -e "s|@IMAGE@|$(basename "$in")|" \
     -e "s|@RUNNAME@|$(basename "$out")|" \
+    -e "/^@TVS_ADAPTER_PY@\$/{r $tvs_adapter" -e "d}" \
     -e "/^@SHA256SUMS@\$/{r $tmp/SHA256SUMS" -e "d}" \
     "$header" > "$tmp/header"
 

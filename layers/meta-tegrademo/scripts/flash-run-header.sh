@@ -9,6 +9,10 @@
 #   --keep     Keep the unpacked package in a directory next to this file.
 #              Later runs of this same file use it again, without unpacking
 #              or checking.
+#   --tvs-adapter[=SERIAL]
+#              Put the Jetson into recovery mode through a TVS-Adapter-v1's
+#              USB serial port, instead of waiting for someone to do it by
+#              hand.  SERIAL chooses between several connected adapters.
 # Other options are passed to initrd-flash, e.g. --erase-nvme.
 #
 # To unpack the package without flashing, e.g. to read the root filesystem
@@ -37,15 +41,47 @@ die() {
     exit 1
 }
 
-# Prints the product ID of each NVIDIA device in recovery mode.
+# Prints the bus:device number and product ID of each NVIDIA device in recovery
+# mode, other than the ones in $stale.  The device number changes each time one
+# connects.
+stale=""
 recovery_devices() {
-    local d
+    local d address product
     for d in /sys/bus/usb/devices/*; do
         [ "$(cat "$d/idVendor" 2>/dev/null)" = 0955 ] || continue
-        case "$(cat "$d/idProduct" 2>/dev/null)" in
-            7[0-9a-f]23) cat "$d/idProduct" ;;
+        product=$(cat "$d/idProduct" 2>/dev/null) || continue
+        address="$(cat "$d/busnum" 2>/dev/null):$(cat "$d/devnum" 2>/dev/null)" || continue
+        case "$product" in
+            7[0-9a-f]23) [[ " $stale " == *" $address "* ]] || echo "$address $product" ;;
         esac
     done
+}
+
+# Runs tvs-adapter-recovery.py, which make-flash-run puts here.
+tvs_adapter() {
+    python3 -I - --serial="$tvs_serial" "$@" <<'EOF'
+@TVS_ADAPTER_PY@
+EOF
+}
+
+# Resets the Jetson into recovery mode through the TVS adapter.  If that
+# doesn't work, main waits for someone to do it by hand, rather than throwing
+# away the unpacked package.
+tvs_adapter_recovery() {
+    local i
+    echo "== Entering recovery mode through the TVS adapter =="
+    # A Jetson which was already in recovery mode doesn't show that this
+    # worked: it may be another one, or left over from a failed flash.
+    stale=$(recovery_devices | cut -d ' ' -f 1 | tr '\n' ' ')
+    if tvs_adapter; then
+        for i in {1..10}; do
+            [ -z "$(recovery_devices)" ] || return 0
+            sleep 1
+        done
+    fi
+    echo "WARNING: The TVS adapter didn't put the Jetson into recovery mode.  Check that" >&2
+    echo "the Jetson is powered and its own USB-C port is connected to this computer." >&2
+    echo "If it only reset, check that the adapter's R2 is fitted." >&2
 }
 
 # initrd-flash works without bmaptool, but then writes the root filesystem
@@ -182,13 +218,18 @@ main() {
     self=$(readlink -f "$0")
     here=$(dirname "$self")
 
-    local nocheck="" flash_args=()
+    local nocheck="" tvs_adapter="" flash_args=()
+    tvs_serial=""
     keep=""
     extract=""
     while [ $# -gt 0 ]; do
         case "$1" in
             --nocheck|--no-check) nocheck=1 ;;
             --keep) keep=1 ;;
+            --tvs-adapter) tvs_adapter=1 ;;
+            --tvs-adapter=*)
+                tvs_adapter=1
+                tvs_serial=${1#--tvs-adapter=} ;;
             --extract)
                 [ $# -ge 2 ] || die "--extract needs a directory to unpack into."
                 extract=$2
@@ -200,7 +241,7 @@ main() {
     done
 
     if [ -n "$extract" ]; then
-        if [ -n "$keep" ] || [ ${#flash_args[@]} -gt 0 ]; then
+        if [ -n "$keep" ] || [ -n "$tvs_adapter" ] || [ ${#flash_args[@]} -gt 0 ]; then
             die "--extract only takes --nocheck."
         fi
         move_hint="Extract somewhere else, e.g. under your home directory."
@@ -222,6 +263,10 @@ main() {
 
     check_tools
     check_complete
+    # Unpacking takes minutes, so find out about a missing adapter first.
+    if [ -n "$tvs_adapter" ]; then
+        tvs_adapter --check || die "Can't use the TVS adapter.  Fix that, or run this without --tvs-adapter."
+    fi
 
     # A package kept by --keep is in <this file without .run>.unpacked, and
     # is only kept from then on: a later run without --keep doesn't delete it.
@@ -259,6 +304,9 @@ main() {
             [ -n "$nocheck" ] || check ;;
     esac
 
+    if [ -n "$tvs_adapter" ]; then
+        tvs_adapter_recovery
+    fi
     if [ -z "$(recovery_devices)" ]; then
         set +x
         echo
@@ -269,7 +317,7 @@ main() {
         done
         set -x
     fi
-    echo "Found 0955:$(recovery_devices | head -n 1) in recovery mode"
+    echo "Found 0955:$(recovery_devices | head -n 1 | cut -d ' ' -f 2) in recovery mode"
 
     echo "== Flashing =="
     local rc=0
